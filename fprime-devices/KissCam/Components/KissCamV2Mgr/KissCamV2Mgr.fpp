@@ -74,12 +74,12 @@ module KissCam {
         # ----------------------------------------------------------------------
 
         @ Ping the camera; reply counters and uptime go to events and telemetry
-        async command PING(pingType: PingType) opcode 2 hook
+        async command PING(pingType: PingType) opcode 0 hook
 
         @ Capture an image into a slot, optionally the test pattern (in HD only SLOT_0, the camera fills slots 0..3).
         @ Sends Set Mode when the camera is not known to be in `mode`, then Set Exposure, then Capture; Capture is sent
         @ only after a reply reporting `mode`. exposure is in steps of 89.5 us, EXPOSURE_MIN..EXPOSURE_MAX
-        async command CAPTURE(slot: Slot, mode: CaptureMode, exposure: U16, testPattern: TestPattern) opcode 3 hook
+        async command CAPTURE(slot: Slot, mode: CaptureMode, exposure: U16, testPattern: TestPattern) opcode 1 hook
 
         @ Download an image into one Image data product: 480 (FULL) or 48 (PREVIEW) line requests in order of the
         @ commanded slot, or of slots 0, 1, 2, 3 when mode is HD (slot must be SLOT_0). mode is the mode the image was
@@ -87,21 +87,21 @@ module KissCam {
         @ priority is set on the product at allocation: 1..2^32-1 as commanded (lower is sent first by Svc.DpCatalog),
         @ 0 selects KissCamConfig.IMAGE_DP_PRIORITY
         async command DOWNLOAD(slot: Slot, mode: CaptureMode, resolution: Resolution, $priority: FwDpPriorityType) \
-            opcode 4 hook
+            opcode 2 hook
 
         @ Stop the download in progress after the pending line; the lines received are still delivered (ACTIVITY_HI)
-        async command DOWNLOAD_ABORT opcode 5 hook
+        async command DOWNLOAD_ABORT opcode 3 hook
 
         @ Read a 16-bit image sensor register
-        async command READ_REGISTER(address: U16) opcode 6 hook
+        async command READ_REGISTER(address: U16) opcode 4 hook
 
         @ Command the camera mode (Set Mode). A mode change resets the image sensor registers, exposure included.
         @ Clears the FrameDiscarded and QueueOverflow throttles
-        async command SET_MODE(mode: Mode) opcode 7 hook
+        async command SET_MODE(mode: Mode) opcode 5 hook
 
         @ Write a 16-bit image sensor register; address and value are sent as given. The vendor warns that incorrect
         @ register settings can permanently damage the camera (datasheet 7.4.8). A later mode change resets the registers
-        async command WRITE_REGISTER(address: U16, value: U16) opcode 8 hook
+        async command WRITE_REGISTER(address: U16, value: U16) opcode 6 hook
 
         # ----------------------------------------------------------------------
         # Events
@@ -165,7 +165,8 @@ module KissCam {
         event CameraRestarted(operation: Operation) severity warning high \
             format "Camera power-on line received during {}; camera in Sleep"
 
-        @ A reply reported a mode other than the expected one; the operation failed and the reported mode is now expected
+        @ A reply reported a mode other than the expected one; the operation failed and the reported mode is now expected.
+        @ commanded is the mode that was expected
         event ModeMismatch(commanded: Mode, reported: Mode) severity warning high \
             format "Camera mode {} expected, {} reported"
 
@@ -207,7 +208,8 @@ module KissCam {
         telemetry CurrentOperation: Operation id 1
         @ Camera mode from the mode byte of the last reply
         telemetry CameraMode: Mode
-        @ Last exposure the camera acknowledged (steps of 89.5 us)
+        @ Exposure of the last CAPTURE whose Set Exposure the camera acknowledged (steps of 89.5 us); a later mode change
+        @ or camera restart resets the camera's exposure without changing this channel
         telemetry Exposure: U16
         @ Camera uptime from the last Ping reply (s, rolls over at 65536)
         telemetry CameraUptime: U16 id 5 format "{} s"

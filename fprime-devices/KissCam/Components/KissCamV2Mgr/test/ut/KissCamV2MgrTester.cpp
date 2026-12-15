@@ -604,8 +604,51 @@ void KissCamV2MgrTester::testNoCaptureInSleep() {
     this->powerOnLine();
     ASSERT_EVENTS_CameraPoweredOn_SIZE(1);
     this->clearHistory();
-    this->captureNominal(Slot::SLOT_0, MODE_SD, DEFAULT_EXPOSURE, true);
+    this->powerOnLine();
+    ASSERT_TLM_CameraMode_SIZE(1);
+    ASSERT_TLM_CameraMode(0, Mode::SLEEP);
+    this->sendCapture(Slot::SLOT_0, MODE_SD, DEFAULT_EXPOSURE, TestPattern::OFF, 20);
+    ASSERT_EQ(this->m_lastFrame[1], CMD_SET_MODE);
+    this->ack(CMD_SET_MODE);
+    this->ack(CMD_SET_EXPOSURE);
+    this->ack(CMD_CAPTURE);
     ASSERT_EVENTS_ModeMismatch_SIZE(0);
+    ASSERT_EVENTS_CaptureComplete_SIZE(1);
+
+    // a Set Mode with no answer, alone or inside a CAPTURE, leaves the mode unknown: a CAPTURE in the mode
+    // expected before it still sends Set Mode
+    for (U32 i = 0; i < 2; i++) {
+        this->setMode(MODE_SD);
+        if (i == 0) {
+            this->sendCmd_SET_MODE(0, 21, Mode::HD);
+            this->dispatch();
+        } else {
+            this->sendCapture(Slot::SLOT_0, MODE_HD, DEFAULT_EXPOSURE, TestPattern::OFF, 21);
+        }
+        this->tick(KissCamConfig::REPLY_TIMEOUT_TICKS);
+        this->sendCapture(Slot::SLOT_0, MODE_SD, DEFAULT_EXPOSURE, TestPattern::OFF, 22);
+        ASSERT_EQ(this->m_lastFrame[1], CMD_SET_MODE);
+        this->ack(CMD_SET_MODE);
+        this->ack(CMD_SET_EXPOSURE);
+        this->ack(CMD_CAPTURE);
+        ASSERT_EVENTS_ModeMismatch_SIZE(0);
+    }
+    // same after a refused Set Mode whose reply reports the requested mode
+    this->setMode(MODE_SD);
+    this->sendCmd_SET_MODE(0, 23, Mode::HD);
+    this->dispatch();
+    this->errorReply(CMD_SET_MODE, 0x04, 1, MODE_HD);
+    this->sendCapture(Slot::SLOT_0, MODE_SD, DEFAULT_EXPOSURE, TestPattern::OFF, 24);
+    ASSERT_EQ(this->m_lastFrame[1], CMD_SET_MODE);
+    this->ack(CMD_SET_MODE);
+    this->ack(CMD_SET_EXPOSURE);
+    // a Capture acknowledged in another mode fails the command
+    this->clearHistory();
+    this->ack(CMD_CAPTURE, MODE_SLEEP);
+    ASSERT_EVENTS_ModeMismatch_SIZE(1);
+    ASSERT_EVENTS_ModeMismatch(0, Mode::SD, Mode::SLEEP);
+    ASSERT_EVENTS_CaptureComplete_SIZE(0);
+    ASSERT_CMD_RESPONSE(0, KissCamV2Mgr::OPCODE_CAPTURE, 24, Fw::CmdResponse::EXECUTION_ERROR);
 }
 
 void KissCamV2MgrTester::testExposureRangeCheck() {
@@ -876,10 +919,20 @@ void KissCamV2MgrTester::testSlotExposureRecord() {
     ASSERT_TLM_Exposure(0, 300);
     this->errorReply(CMD_CAPTURE, 0x04, 1);
     ASSERT_CMD_RESPONSE(0, KissCamV2Mgr::OPCODE_CAPTURE, 1, Fw::CmdResponse::EXECUTION_ERROR);
+    // a Capture sent and not answered, or answered in another mode, may have stored an image: unknown
+    this->captureNominal(Slot::SLOT_2, MODE_SD, 200, false);
+    this->captureNominal(Slot::SLOT_3, MODE_SD, 250, false);
+    this->sendCapture(Slot::SLOT_2, MODE_SD, 300, TestPattern::OFF, 2);
+    this->ack(CMD_SET_EXPOSURE);
+    this->tick(KissCamConfig::REPLY_TIMEOUT_TICKS);
+    this->sendCapture(Slot::SLOT_3, MODE_SD, 300, TestPattern::OFF, 3);
+    this->ack(CMD_SET_EXPOSURE);
+    this->ack(CMD_CAPTURE, MODE_ZOOM);
+    ASSERT_EVENTS_ModeMismatch_SIZE(1);
     // the record survives a mode change and a camera restart (the images stay in the camera)
     this->setMode(MODE_ZOOM);
     this->powerOnLine();
-    const U16 expected[4] = {UNKNOWN_EXPOSURE, 100, 200, UNKNOWN_EXPOSURE};
+    const U16 expected[4] = {UNKNOWN_EXPOSURE, 100, UNKNOWN_EXPOSURE, UNKNOWN_EXPOSURE};
     for (U8 slot = 0; slot < 4; slot++) {
         this->clearHistory();
         this->startDownload(static_cast<Slot::T>(slot), MODE_SD, Resolution::PREVIEW, slot);
@@ -1535,8 +1588,13 @@ void KissCamV2MgrTester::testWriteRegister() {
     ASSERT_EVENTS_RegisterWritesLost(0, Mode::ZOOM);
     this->ack(CMD_SET_EXPOSURE, MODE_ZOOM);
     this->ack(CMD_CAPTURE, MODE_ZOOM);
-    this->setMode(MODE_SD);
+    this->clearHistory();
+    this->sendCmd_SET_MODE(0, 0, Mode::SD);
+    this->dispatch();
+    this->ack(CMD_SET_MODE);
+    ASSERT_EVENTS_ModeSet_SIZE(1);
     ASSERT_EVENTS_RegisterWritesLost_SIZE(0);
+    this->clearHistory();
 
     // SET_MODE after a write, to the same mode too
     this->sendCmd_WRITE_REGISTER(0, 4, 0x3040, 1);
@@ -1564,8 +1622,30 @@ void KissCamV2MgrTester::testWriteRegister() {
     ASSERT_CMD_RESPONSE(1, KissCamV2Mgr::OPCODE_WRITE_REGISTER, 7, Fw::CmdResponse::EXECUTION_ERROR);
     ASSERT_EVENTS_RegisterWritten_SIZE(0);
     ASSERT_TLM_RegisterWritten_SIZE(0);
-    this->setMode(MODE_HD);
+    this->clearHistory();
+    this->sendCmd_SET_MODE(0, 0, Mode::HD);
+    this->dispatch();
+    this->ack(CMD_SET_MODE, MODE_HD);
+    ASSERT_EVENTS_ModeSet_SIZE(1);
     ASSERT_EVENTS_RegisterWritesLost_SIZE(0);
+
+    // a Set Mode acknowledged in another mode is a mismatch: the registers are reported lost then, once
+    this->sendCmd_WRITE_REGISTER(0, 10, 0x3040, 1);
+    this->dispatch();
+    this->ack(CMD_WRITE_REGISTER, MODE_HD);
+    this->clearHistory();
+    this->sendCmd_PING(0, 11, PingType::MCU);
+    this->dispatch();
+    this->pingReply(1, 0, 1, MODE_ZOOM);
+    ASSERT_EVENTS_ModeMismatch_SIZE(1);
+    ASSERT_EVENTS_RegisterWritesLost_SIZE(1);
+    ASSERT_EVENTS_RegisterWritesLost(0, Mode::ZOOM);
+    this->sendCapture(Slot::SLOT_0, MODE_ZOOM, DEFAULT_EXPOSURE, TestPattern::OFF, 12);
+    ASSERT_EQ(this->m_lastFrame[1], CMD_SET_EXPOSURE);
+    this->ack(CMD_SET_EXPOSURE, MODE_ZOOM);
+    this->ack(CMD_CAPTURE, MODE_ZOOM);
+    ASSERT_EVENTS_RegisterWritesLost_SIZE(1);
+    this->setMode(MODE_HD);
 
     // the camera's power-on line resets the registers itself: the later mode change loses nothing
     this->sendCmd_WRITE_REGISTER(0, 8, 0x3040, 1);

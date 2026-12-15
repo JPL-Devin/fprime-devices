@@ -226,6 +226,8 @@ class KissCamV2Mgr final : public KissCamV2MgrComponentBase {
     //! answers CommandRejected(HD_SLOT) + EXECUTION_ERROR, undoes the admission and returns false
     bool slotAllowed(Operation::T operation, CaptureMode::T mode, Slot::T slot);
     //! Write the ImageHeader record on the first line reply and announce the download
+    //! Record the exposure of the slot(s) of the CAPTURE in progress (the four slots in HD)
+    void recordSlotExposure(U16 exposure);
     void writeImageHeader();
     //! The camera's power-on line completed in the stray bytes: discard it; the camera restarted in Sleep (REQ-034)
     void powerOnLineReceived();
@@ -250,7 +252,8 @@ class KissCamV2Mgr final : public KissCamV2MgrComponentBase {
     // Component state
     Operation::T m_operation;
     Mode::T m_expectedMode;   //!< mode the camera last reported or was last commanded into; valid when m_modeKnown
-    bool m_modeKnown;         //!< false from start-up until the first reply or power-on line
+    bool m_modeKnown;         //!< false at start-up and after a Set Mode with no usable answer, until the next reply or
+                              //!< power-on line
     bool m_registersWritten;  //!< a Write Register was acknowledged since the last Set Mode or camera restart
     bool m_responsePending;
     FwOpcodeType m_pendingOpCode;

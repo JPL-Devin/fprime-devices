@@ -469,6 +469,10 @@ void KissCamV2Mgr::exchangeFailed(FailCause cause) {
         // the camera may or may not have changed mode: the next reply sets the expected mode
         this->m_modeKnown = false;
     }
+    if ((this->m_pendingCmd == CMD_CAPTURE) && (cause != FailCause::CAMERA_ERROR)) {
+        // the Capture frame left and was not refused: the camera may hold a new image at an unconfirmed exposure
+        this->recordSlotExposure(static_cast<U16>(EXPOSURE_UNKNOWN));
+    }
     this->m_pendingCmd = 0;
     // a reply left incomplete by the failed exchange must not frame the next one
     this->discardPartialFrame(DiscardCause::MALFORMED);
@@ -602,6 +606,7 @@ void KissCamV2Mgr::powerOnLineReceived() {
     this->m_expectedMode = Mode::SLEEP;
     this->m_modeKnown = true;
     this->m_registersWritten = false;
+    this->tlmWrite_CameraMode(Mode::SLEEP);
     if (this->m_operation != Operation::NONE) {
         this->log_WARNING_HI_CameraRestarted(this->m_operation);
         this->exchangeFailed(FailCause::CAMERA_RESTART);
@@ -726,6 +731,11 @@ bool KissCamV2Mgr::modeMismatch(Mode::T reported) {
     const bool mismatch = this->m_modeKnown && (reported != this->m_expectedMode);
     if (mismatch) {
         this->log_WARNING_HI_ModeMismatch(this->m_expectedMode, reported);
+        if (this->m_registersWritten) {
+            // the camera changed mode or restarted on its own: its registers were reset
+            this->m_registersWritten = false;
+            this->log_WARNING_LO_RegisterWritesLost(reported);
+        }
     }
     this->m_expectedMode = reported;
     this->m_modeKnown = true;
@@ -794,13 +804,7 @@ void KissCamV2Mgr::handleReply(U8 cmd, Mode::T reported, const U8* payload, U16 
             this->log_ACTIVITY_HI_CaptureComplete(this->m_captureSlot, this->m_captureTestPattern, this->m_exposure,
                                                   reported);
             // an HD capture fills the four slots
-            const bool hd = (this->m_captureMode == Mode::HD);
-            const FwSizeType first = hd ? 0 : static_cast<FwSizeType>(this->m_captureSlot);
-            const FwSizeType last = hd ? (SLOT_COUNT - 1) : first;
-            FW_ASSERT(last < SLOT_COUNT, static_cast<FwAssertArgType>(last));
-            for (FwSizeType i = first; i <= last; i++) {
-                this->m_slotExposure[i] = this->m_exposure;
-            }
+            this->recordSlotExposure(this->m_exposure);
             this->m_imagesCaptured++;
             this->tlmWrite_ImagesCaptured(this->m_imagesCaptured);
             this->respond(Fw::CmdResponse::OK);
@@ -837,6 +841,16 @@ bool KissCamV2Mgr::exposureInRange(U16 exposure) {
         return false;
     }
     return true;
+}
+
+void KissCamV2Mgr::recordSlotExposure(U16 exposure) {
+    const bool hd = (this->m_captureMode == Mode::HD);
+    const FwSizeType first = hd ? 0 : static_cast<FwSizeType>(this->m_captureSlot);
+    const FwSizeType last = hd ? (SLOT_COUNT - 1) : first;
+    FW_ASSERT(last < SLOT_COUNT, static_cast<FwAssertArgType>(last));
+    for (FwSizeType i = first; i <= last; i++) {
+        this->m_slotExposure[i] = exposure;
+    }
 }
 
 void KissCamV2Mgr::writeImageHeader() {
