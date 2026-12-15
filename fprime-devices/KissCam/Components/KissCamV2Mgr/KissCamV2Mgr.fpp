@@ -139,13 +139,13 @@ module KissCam {
             format "Camera setting {} push failed: {}; component NOT_SETUP"
 
         @ Set Mode Sleep acknowledged; the component is NOT_SETUP
-        event SleepEntered severity activity high format "Camera in Sleep; component NOT_SETUP"
+        event SleepEntered severity activity high id 7 format "Camera in Sleep; component NOT_SETUP"
 
         @ Ping reply
         event PingReply(pingType: PingType, validCmds: U8, invalidCmds: U8, uptime: U16) severity activity low \
             format "Camera ping {}: {} valid, {} invalid commands, uptime {} s"
 
-        @ Capture acknowledged; exposure = the Exposure channel value (the last pushed or read-back exposure; the ACK carries none)
+        @ Capture acknowledged; exposure = the Exposure channel value (the last exposure the camera acknowledged; the ACK carries none)
         event CaptureComplete(slot: Slot, testPattern: TestPattern, exposure: U16, mode: Mode) severity activity high \
             format "Captured slot {} (test pattern {}) at exposure {} in mode {}"
 
@@ -227,7 +227,7 @@ module KissCam {
         @ EXPOSURE value the camera acknowledged, or the exposure of the last Capture reply (steps of 89.5 us)
         telemetry Exposure: U16
         @ Camera uptime from the last Ping reply (s, rolls over at 65536)
-        telemetry CameraUptime: U16 format "{} s"
+        telemetry CameraUptime: U16 id 5 format "{} s"
         @ Valid commands counted by the camera since its boot (last Ping reply; rolls over at 256)
         telemetry CameraValidCmds: U8
         @ Invalid commands counted by the camera since its boot (last Ping or error reply; rolls over at 256)

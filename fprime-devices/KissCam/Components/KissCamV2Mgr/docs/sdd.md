@@ -86,7 +86,7 @@ Hooks are used to report BUSY to the command dispatcher on queue overflow.
 |---|---|---|
 | `SetupState` (channel) | NOT_SETUP, SETTING_UP, READY | whether the camera has been set up by this component; only READY admits camera-touching Table 2 commands |
 | `CurrentOperation` (channel) | NONE or one Table 2 command / PARAMETER_PUSH | the single operation in progress; a Table 2 command is admitted only when NONE |
-| commanded mode | SLEEP, SD, ZOOM, HD | mode the camera was last told to be in; the mode byte of every reply, error replies included, is checked against it while READY (SLEEP exempt) |
+| commanded mode | SLEEP, SD, ZOOM, HD | mode the camera was last told to be in; the mode byte of every reply, error replies included, is checked against it while READY (SLEEP exempt); an error reply to Set Mode may report either this mode or the requested one |
 | pending exchange | command byte, echoed parameters, ticks waiting | the one frame awaiting a reply; REPLY_TIMEOUT_TICKS bounds the wait |
 | dirty flags | CAMERA_MODE, EXPOSURE | Table 1 values changed since last pushed (set by `parameterUpdated`, cleared by the push) |
 | download bookkeeping | slot, resolution, lines per slot, lines received, attempt, abort requested, `DpContainer` | the `DOWNLOAD` in progress, see §4 |
@@ -189,7 +189,7 @@ not commandable through `DOWNLOAD`.
 | imageMode | `Mode` | mode byte of the first line reply |
 | resolution | `Resolution` | FULL or PREVIEW |
 | width, height | `U16` | 640 × 480 / 64 × 48; HD 1280 × 960 / 128 × 96 |
-| exposure | `U16` | the last pushed or read-back exposure (the camera reports none) |
+| exposure | `U16` | the last exposure the camera acknowledged (the camera reports none) |
 | linesExpected | `U16` | 480 / 48; HD 1920 / 192 |
 
 `ImageLine` layout
@@ -254,7 +254,7 @@ Table 3 — Telemetry
 | SettingPushFailed(setting, cause) | WARNING_HI | push outside set-up failed; NOT_SETUP |
 | SleepEntered | ACTIVITY_HI | Set Mode Sleep acknowledged; NOT_SETUP |
 | PingReply(pingType, validCmds, invalidCmds, uptime) | ACTIVITY_LO | Ping acknowledged |
-| CaptureComplete(slot, testPattern, exposure, mode) | ACTIVITY_HI | Capture acknowledged (slot as sent; exposure = the `Exposure` channel value, the last pushed/read-back exposure) |
+| CaptureComplete(slot, testPattern, exposure, mode) | ACTIVITY_HI | Capture acknowledged (slot as sent; exposure = the `Exposure` channel value, the last exposure the camera acknowledged) |
 | DownloadStarted(slot, imageMode, resolution, lines) | ACTIVITY_LO | first line reply received: imageMode = its mode byte, ImageHeader record written (the product was allocated at the command) |
 | DownloadComplete(slot, imageMode, resolution, lines, bytes) | ACTIVITY_HI | last line stored, product sent; bytes = image bytes received (lines × 640 or × 64), not serialized record bytes |
 | DownloadAborted(slot, linesReceived) | ACTIVITY_HI | DOWNLOAD_ABORT ended the download; lines received delivered |
@@ -327,6 +327,7 @@ System tests run on the `SunCamRef` deployment (fprime-devices-reference) on the
 bench unit; the plan (`SunCamRef/test/int/plan.json`) is the source of this table. The camera-side fault paths the bench
 cannot force (timeouts, failed set-up, send/allocation failure, queue full, stray bytes, camera error replies, mode mismatch, camera restart) are unit tests.
 L8-1 needs the human to power-cycle the camera: it runs in the run-for-record only and is deferred in rehearsal and dry runs.
+The table still cites REQ-KissCamV2Mgr-012 (exposure readback, removed) in L2-1, L2-6, L2-8 and L2-9 until the plan is updated and the table regenerated.
 
 ### 8.1. System Tests
 

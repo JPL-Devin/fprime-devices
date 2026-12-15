@@ -722,8 +722,9 @@ void KissCamV2Mgr::processReply(const U8* frame, FwSizeType size) {
         if (modeByte < Mode::NUM_CONSTANTS) {
             const Mode::T reported = static_cast<Mode::T>(modeByte);
             this->tlmWrite_CameraMode(reported);
-            // a refused Set Mode leaves the camera in the mode last commanded
-            if (this->modeMismatch(this->m_commandedMode, reported)) {
+            // a refused Set Mode may report the mode the camera stayed in or the requested one
+            const bool requested = (cmd == CMD_SET_MODE) && (modeByte == this->m_pendingParams[0]);
+            if ((!requested) && this->modeMismatch(this->m_commandedMode, reported)) {
                 cause = FailCause::MODE_MISMATCH;
             }
         }

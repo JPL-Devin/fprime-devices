@@ -502,6 +502,7 @@ void KissCamV2MgrTester::testSleepAndPingNotSetup() {
     this->errorReply(CMD_SET_MODE, 0x04, 1);
     ASSERT_EVENTS_SleepEntered_SIZE(0);
     ASSERT_EVENTS_CameraError_SIZE(1);
+    ASSERT_EVENTS_ModeMismatch_SIZE(0);  // SLEEP is exempt from the mode check, error replies included
     ASSERT_CMD_RESPONSE(0, KissCamV2Mgr::OPCODE_SLEEP, 4, Fw::CmdResponse::EXECUTION_ERROR);
     this->assertSetupState(SetupState::NOT_SETUP);
 }
@@ -1398,7 +1399,23 @@ void KissCamV2MgrTester::testModeMismatch() {
     this->errorReply(CMD_SET_MODE, 0x04, 3, MODE_SD);
     ASSERT_EVENTS_ModeMismatch_SIZE(0);
     ASSERT_EVENTS_SettingPushFailed(0, Setting::CAMERA_MODE, FailCause::CAMERA_ERROR);
+    // nor is one reporting the requested mode
+    this->setupNominal(MODE_HD, 10);
+    this->setCameraMode(CaptureMode::ZOOM);
+    this->tick();
+    this->errorReply(CMD_SET_MODE, 0x04, 3, MODE_ZOOM);
+    ASSERT_EVENTS_ModeMismatch_SIZE(0);
+    ASSERT_EVENTS_SettingPushFailed(0, Setting::CAMERA_MODE, FailCause::CAMERA_ERROR);
+    // any other mode is a mismatch
+    this->setCameraMode(CaptureMode::SD);
+    this->setupNominal(MODE_SD, 10);
+    this->setCameraMode(CaptureMode::HD);
+    this->tick();
+    this->errorReply(CMD_SET_MODE, 0x04, 3, MODE_SLEEP);
+    ASSERT_EVENTS_ModeMismatch(0, Mode::SD, Mode::SLEEP);
+    ASSERT_EVENTS_SettingPushFailed(0, Setting::CAMERA_MODE, FailCause::MODE_MISMATCH);
     // not READY: the mode byte of an error reply is not checked
+    this->clearHistory();
     this->sendCmd_PING(0, 6, PingType::MCU);
     this->dispatch();
     this->errorReply(CMD_PING, 0x01, 4, MODE_HD);

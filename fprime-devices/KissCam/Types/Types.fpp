@@ -61,6 +61,7 @@ module KissCam {
         TIMEOUT = 1 @< No reply within REPLY_TIMEOUT_TICKS
         SEND_FAILED = 2 @< The UART driver refused the command frame
         MODE_MISMATCH = 3 @< Reply mode differs from the commanded mode
+        # 4 was EXPOSURE_MISMATCH (exposure readback, removed)
         OUT_OF_RANGE = 5 @< A persisted parameter is outside its Table 1 range; nothing was sent
         CAMERA_RESTART = 6 @< The camera's power-on line arrived while the exchange was pending (REQ-034)
     }
@@ -94,6 +95,7 @@ module KissCam {
         PING_MCU = 0
         SET_MODE = 1
         SET_EXPOSURE = 2
+        # 3 was READ_EXPOSURE (exposure readback, removed)
         PING_SENSOR = 4
     }
     @ Ground commands and the parameter push, for rejection and outcome events
@@ -136,7 +138,7 @@ module KissCam {
         resolution: Resolution
         width: U16 @< Image width in pixels: 640 (FULL) / 64 (PREVIEW); HD 1280 / 128
         height: U16 @< Image height in lines: 480 (FULL) / 48 (PREVIEW); HD 960 / 96
-        exposure: U16 @< The component's last pushed or read-back exposure at download time (the camera reports none)
+        exposure: U16 @< The last exposure the camera acknowledged, at download time (the camera reports none)
         linesExpected: U16 @< ImageLine records in a complete product: 480 (FULL) / 48 (PREVIEW); HD 1920 / 192
     }
 }
