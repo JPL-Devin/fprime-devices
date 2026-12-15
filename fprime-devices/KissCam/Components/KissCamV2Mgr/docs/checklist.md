@@ -6,6 +6,8 @@
 **Review Date:** 2026-11-17  
 **Checklist Version:** 1.2.0
 
+_Produced when the component was named `SunCamMgr`: tool-written entries keep the name and paths recorded at their commit._
+
 _Pre-filled by fprime-auto-checklist 0.2.2 for `lib/fprime-devices/fprime-devices/KissCam/Components/SunCamMgr` at `7e85c2694690`. 🟢 YES 68, 🟠 NO 0, ⚪ N/A 5, 🔵 REVIEW 0, ⚫ UNCHECKED 0._
 _Section fingerprints (inputs each section judges): 1=abff151eb64d 2=55f7e1a45cda 3=234ef8f66292 4=0f288cab307e 5=1159acdc79ba_
 _Stage: **closeout** (close-out); sections due: 1, 2, 3, 4, 5_

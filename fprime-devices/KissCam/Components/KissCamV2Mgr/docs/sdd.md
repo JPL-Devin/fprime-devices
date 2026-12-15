@@ -2,7 +2,7 @@
 
 ## 1. Introduction
 
-`KissCam::KissCamV2Mgr` is an active F Prime component that manages an MVP Aerospace KissCAM V2 sun camera over a UART
+`KissCam::KissCamV2Mgr` is an active F Prime component that manages an MVP Aerospace KissCAM V2 camera over a UART
 byte-stream driver (115200 baud, 8N1, set by the deployment). It turns ground commands into the camera's seven-byte
 command frames, parses the camera's reply frames, reflects the camera's reported mode, exposure and counters in telemetry
 and events, applies the persisted camera settings (Table 1) at set-up, and delivers each image
