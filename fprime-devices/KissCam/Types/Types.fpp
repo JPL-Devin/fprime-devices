@@ -45,7 +45,7 @@ module KissCam {
     enum SetupState : U8 {
         NOT_SETUP = 0 @< Settings not applied; only SETUP_CAMERA, SLEEP, PING accepted
         SETTING_UP = 1 @< SETUP_CAMERA exchanges in progress
-        READY = 2 @< Settings applied and read back; all commands accepted
+        READY = 2 @< Settings applied; all commands accepted
     }
     @ Camera error type (datasheet §7.4.9)
     enum ErrorType : U8 {
@@ -61,7 +61,6 @@ module KissCam {
         TIMEOUT = 1 @< No reply within REPLY_TIMEOUT_TICKS
         SEND_FAILED = 2 @< The UART driver refused the command frame
         MODE_MISMATCH = 3 @< Reply mode differs from the commanded mode
-        EXPOSURE_MISMATCH = 4 @< Register 0x3012 readback differs from the pushed EXPOSURE
         OUT_OF_RANGE = 5 @< A persisted parameter is outside its Table 1 range; nothing was sent
         CAMERA_RESTART = 6 @< The camera's power-on line arrived while the exchange was pending (REQ-034)
     }
@@ -95,7 +94,6 @@ module KissCam {
         PING_MCU = 0
         SET_MODE = 1
         SET_EXPOSURE = 2
-        READ_EXPOSURE = 3
         PING_SENSOR = 4
     }
     @ Ground commands and the parameter push, for rejection and outcome events

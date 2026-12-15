@@ -75,7 +75,6 @@ class KissCamV2MgrTester final : public KissCamV2MgrGTestBase {
     void testBusyRejection();
     void testParameterPushIdleOnly();
     void testParameterPushFailure();
-    void testExposureReadbackMismatch();
     void testCaptureReportsExposure();
     void testCommandFrameBytes();
     void testChannelsFromReplies();
