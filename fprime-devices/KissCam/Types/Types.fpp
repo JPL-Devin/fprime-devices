@@ -61,9 +61,8 @@ module KissCam {
         TIMEOUT = 1 @< No reply within REPLY_TIMEOUT_TICKS
         SEND_FAILED = 2 @< The UART driver refused the command frame
         MODE_MISMATCH = 3 @< Reply mode differs from the commanded mode
-        # 4 was EXPOSURE_MISMATCH (exposure readback, removed)
-        OUT_OF_RANGE = 5 @< A persisted parameter is outside its Table 1 range; nothing was sent
-        CAMERA_RESTART = 6 @< The camera's power-on line arrived while the exchange was pending (REQ-034)
+        OUT_OF_RANGE = 4 @< A persisted parameter is outside its Table 1 range; nothing was sent
+        CAMERA_RESTART = 5 @< The camera's power-on line arrived while the exchange was pending (REQ-034)
     }
     @ Why a ground command was rejected
     enum RejectCause : U8 {
@@ -95,8 +94,7 @@ module KissCam {
         PING_MCU = 0
         SET_MODE = 1
         SET_EXPOSURE = 2
-        # 3 was READ_EXPOSURE (exposure readback, removed)
-        PING_SENSOR = 4
+        PING_SENSOR = 3
     }
     @ Ground commands and the parameter push, for rejection and outcome events
     enum Operation : U8 {
