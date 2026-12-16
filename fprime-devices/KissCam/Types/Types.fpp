@@ -53,10 +53,9 @@ module KissCam {
     }
     @ Why a ground command was rejected
     enum RejectCause : U8 {
-        # 0 was NOT_READY (set-up state, removed)
-        BUSY = 1 @< An operation is in progress
-        NO_DOWNLOAD = 2 @< DOWNLOAD_ABORT with no download in progress
-        HD_SLOT = 3 @< CAPTURE or DOWNLOAD with mode HD and a slot other than SLOT_0 (REQ-035)
+        BUSY = 0 @< An operation is in progress
+        NO_DOWNLOAD = 1 @< DOWNLOAD_ABORT with no download in progress
+        HD_SLOT = 2 @< CAPTURE or DOWNLOAD with mode HD and a slot other than SLOT_0 (REQ-035)
     }
     @ Why received bytes were discarded
     enum DiscardCause : U8 {
@@ -73,15 +72,14 @@ module KissCam {
     }
     @ Ground commands, for rejection and outcome events
     enum Operation : U8 {
-        # 0, 1 and 7 were SETUP_CAMERA, SLEEP and PARAMETER_PUSH (removed)
-        PING = 2
-        CAPTURE = 3
-        DOWNLOAD = 4
-        DOWNLOAD_ABORT = 5
-        READ_REGISTER = 6
-        NONE = 8 @< No operation in progress (CurrentOperation channel only)
-        SET_MODE = 9
-        WRITE_REGISTER = 10
+        PING = 0
+        CAPTURE = 1
+        DOWNLOAD = 2
+        DOWNLOAD_ABORT = 3
+        READ_REGISTER = 4
+        NONE = 5 @< No operation in progress (CurrentOperation channel only)
+        SET_MODE = 6
+        WRITE_REGISTER = 7
     }
     @ Queue inputs that can overflow (SDD REQ-029)
     enum QueueInput : U8 {
