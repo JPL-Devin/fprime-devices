@@ -123,7 +123,7 @@ module KissCam {
         # ----------------------------------------------------------------------
 
         @ Ping reply
-        event PingReply(pingType: PingType, validCmds: U8, invalidCmds: U8, uptime: U16) severity activity low id 8 \
+        event PingReply(pingType: PingType, validCmds: U8, invalidCmds: U8, uptime: U16) severity activity low \
             format "Camera ping {}: {} valid, {} invalid commands, uptime {} s"
 
         @ Capture acknowledged: exposure as commanded and acknowledged by Set Exposure (the Capture ACK carries none), mode from the reply
@@ -198,7 +198,7 @@ module KissCam {
             format "Queue full: {} dropped {} times" throttle 10
 
         @ Set Mode acknowledged (SET_MODE, or CAPTURE when the camera was not known to be in the requested mode)
-        event ModeSet(mode: Mode) severity activity high id 0x19 format "Camera mode set to {}"
+        event ModeSet(mode: Mode) severity activity high format "Camera mode set to {}"
 
         @ Write Register acknowledged
         event RegisterWritten(address: U16, value: U16) severity activity high \
@@ -220,14 +220,14 @@ module KissCam {
         # ----------------------------------------------------------------------
 
         @ Operation in progress; NONE when idle
-        telemetry CurrentOperation: Operation id 1
+        telemetry CurrentOperation: Operation
         @ Camera mode from the mode byte of the last reply
         telemetry CameraMode: Mode
         @ Exposure of the last CAPTURE whose Set Exposure the camera acknowledged (steps of 89.5 us); a later mode change
         @ or camera restart resets the camera's exposure without changing this channel
         telemetry Exposure: U16
         @ Camera uptime from the last Ping reply (s, rolls over at 65536)
-        telemetry CameraUptime: U16 id 5 format "{} s"
+        telemetry CameraUptime: U16 format "{} s"
         @ Valid commands counted by the camera since its boot (last Ping reply; rolls over at 256)
         telemetry CameraValidCmds: U8
         @ Invalid commands counted by the camera since its boot (last Ping or error reply; rolls over at 256)
